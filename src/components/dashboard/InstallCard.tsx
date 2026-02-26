@@ -35,7 +35,7 @@ export default function InstallCard() {
                         </Button>
                         <Button asChild variant="outline" className="gap-2 whitespace-nowrap">
                             <a
-                                href="https://marketplace.visualstudio.com/items?itemName=ninexgo.sentinel-vscode"
+                                href="https://marketplace.visualstudio.com/items?itemName=ninexgo.sentinel-ai-review"
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
