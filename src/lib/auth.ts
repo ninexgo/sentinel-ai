@@ -24,3 +24,13 @@ export function clearAuth() {
 export function isAuthenticated(): boolean {
     return !!getToken();
 }
+
+/**
+ * Read the CSRF token from the non-HttpOnly sentinel_csrf cookie.
+ * Sent as X-CSRF-Token on every mutating request (double-submit pattern).
+ */
+export function getCsrfToken(): string | null {
+    if (typeof document === 'undefined') return null;
+    const match = document.cookie.match(/(?:^|;\s*)sentinel_csrf=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : null;
+}

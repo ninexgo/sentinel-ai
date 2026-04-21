@@ -14,13 +14,19 @@ export default function Home() {
     const router = useRouter();
 
     useEffect(() => {
-        // Handle OAuth redirect — backend sends ?token=JWT&plan=free back here
         const params = new URLSearchParams(window.location.search);
-        const token = params.get('token');
-        const plan = params.get('plan');
 
-        if (token) {
-            setAuth(token, plan || 'free');
+        // Backward compat: auth_code in URL means the exchange endpoint was called
+        // but /exchange has been removed. Clear URL and let the cookie flow handle it.
+        if (params.get('auth_code')) {
+            window.history.replaceState({}, '', '/');
+        }
+
+        // Backward compat: legacy ?token= param (old backend versions)
+        const legacyToken = params.get('token');
+        if (legacyToken) {
+            console.warn('[sentinel] deprecated: JWT received via URL query param');
+            setAuth(legacyToken, params.get('plan') || 'free');
             window.history.replaceState({}, '', '/');
             router.push('/dashboard');
             return;
@@ -40,12 +46,17 @@ export default function Home() {
                     <img src="/logo.svg" alt="Sentinel" className="h-7 w-7" />
                     <span className="font-semibold text-zinc-900 dark:text-zinc-50">Sentinel</span>
                 </div>
-                <a
-                    href={`${API_URL}/api/auth/github?state=web`}
-                    className="rounded-full bg-zinc-900 dark:bg-white px-4 py-2 text-sm font-medium text-white dark:text-zinc-900 hover:bg-zinc-700 dark:hover:bg-zinc-100 transition-colors"
-                >
-                    Sign in
-                </a>
+                <div className="flex items-center gap-4">
+                    <a href="/pricing" className="text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">
+                        Pricing
+                    </a>
+                    <a
+                        href={`${API_URL}/api/auth/github?state=web`}
+                        className="rounded-full bg-zinc-900 dark:bg-white px-4 py-2 text-sm font-medium text-white dark:text-zinc-900 hover:bg-zinc-700 dark:hover:bg-zinc-100 transition-colors"
+                    >
+                        Sign in
+                    </a>
+                </div>
             </nav>
 
             <main className="flex-1">

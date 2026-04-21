@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LogOut } from 'lucide-react';
-import { getToken, clearAuth } from '@/lib/auth';
-import { apiFetch, getReviewLimit, type MeResponse } from '@/lib/api';
+import { LogOut, CheckCircle2, X } from 'lucide-react';
+import { setAuth, clearAuth } from '@/lib/auth';
+import { apiFetch, apiPost, getReviewLimit, type MeResponse } from '@/lib/api';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import ApiKeyCard from '@/components/dashboard/ApiKeyCard';
@@ -16,22 +16,39 @@ export default function Dashboard() {
     const router = useRouter();
     const [data, setData] = useState<MeResponse | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    // Lazy initializer reads the URL once on mount — no setState inside the effect
+    const [upgraded, setUpgraded] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        return new URLSearchParams(window.location.search).get('upgraded') === '1';
+    });
 
     useEffect(() => {
-        const token = getToken();
-        if (!token) {
-            router.push('/');
-            return;
+        // Clean the URL so refreshing doesn't re-show the banner
+        if (new URLSearchParams(window.location.search).get('upgraded') === '1') {
+            window.history.replaceState({}, '', '/dashboard');
         }
 
+        // Cookie is the source of truth — don't gate on localStorage.
+        // If the cookie is absent/expired, /me returns 401 and we redirect to /.
         apiFetch<MeResponse>('/api/auth/me')
-            .then(setData)
-            .catch(() => setError('Failed to load profile'))
+            .then((d) => {
+                // Store token in localStorage for ApiKeyCard display + VS Code / CLI copy.
+                if (d.token) setAuth(d.token, d.user.plan);
+                setData(d);
+            })
+            .catch(() => {
+                // 401 = no valid cookie → send back to sign-in
+                clearAuth();
+                router.push('/');
+            })
             .finally(() => setLoading(false));
     }, [router]);
 
-    function handleSignOut() {
+    async function handleSignOut() {
+        try {
+            // Clear server-side cookie via POST — cookie is HttpOnly so JS can't delete it
+            await apiPost('/api/auth/logout', {});
+        } catch { /* best-effort */ }
         clearAuth();
         router.push('/');
     }
@@ -44,13 +61,10 @@ export default function Dashboard() {
         );
     }
 
-    if (error || !data) {
+    if (!data) {
         return (
-            <div className="flex min-h-screen items-center justify-center flex-col gap-4">
-                <p className="text-zinc-500">{error || 'Something went wrong'}</p>
-                <Button variant="ghost" size="sm" onClick={handleSignOut}>
-                    Sign out and try again
-                </Button>
+            <div className="flex min-h-screen items-center justify-center">
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-900 dark:border-white border-t-transparent" />
             </div>
         );
     }
@@ -60,6 +74,23 @@ export default function Dashboard() {
 
     return (
         <div className="mx-auto max-w-4xl px-6 py-12">
+            {/* Upgrade success banner */}
+            {upgraded && (
+                <div className="mb-8 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40 px-4 py-3">
+                    <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span><strong>Upgrade successful</strong> — your new plan is now active.</span>
+                    </div>
+                    <button
+                        onClick={() => setUpgraded(false)}
+                        className="text-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300"
+                        aria-label="Dismiss"
+                    >
+                        <X className="h-4 w-4" />
+                    </button>
+                </div>
+            )}
+
             {/* Header */}
             <div className="mb-10 flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -83,7 +114,7 @@ export default function Dashboard() {
             {/* Cards grid */}
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                    <ApiKeyCard token={getToken()!} />
+                    <ApiKeyCard token={data.token ?? ''} />
                 </div>
                 <UsageCard
                     used={usage.reviewCount}
