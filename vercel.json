@@ -1,0 +1,9 @@
+{
+  "redirects": [
+    {
+      "source": "/reviews/:owner/:repo/:prNumber",
+      "destination": "https://github.com/:owner/:repo/pull/:prNumber",
+      "permanent": true
+    }
+  ]
+}
